@@ -3,12 +3,8 @@ id: crosses_dongle
 name: Crosses Dongle
 type: shield
 url: https://github.com/Good-Great-Grand-Wonderful/crosses
-requires: [xiao_ble]
+requires: [seeed_xiao]
 features:
-  - keys
   - display
   - pointer
   - studio
-outputs:
-  - usb
-  - ble

@@ -7,7 +7,7 @@ manifest:
     - name: machetie
       url-base: https://github.com/machetie
   projects:
-    # All revisions are pinned to the commits of the last known-good build
+    # All revisions are pinned; zmk and the pmw3610 driver match the last known-good build
     # (dev/dongle, Aug 2026). Bump them deliberately, one at a time.
     - name: zmk
       remote: zmkfirmware
@@ -18,9 +18,9 @@ manifest:
       revision: 38105b4f09d6d5b94ef5a3073428719e3c356af1
     - name: zmk-report-rate-limit
       remote: machetie
-      revision: 06ba1e5d14bf4821d12d7cb101bbef86e46804c3
+      revision: 10094cc1095bc6ffb98d6c5846d9ee3f52e2fe19
     - name: zmk-dongle-screen
       remote: machetie
-      revision: 02c78a7dadedbe0a83397b2042b7526ab944c1d6
+      revision: 3e9a7ff7063543cfbbc8f90a199d4db4d2743cdd
   self:
     path: config
