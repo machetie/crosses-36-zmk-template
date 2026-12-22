@@ -4,10 +4,15 @@
 # Usage: ./zmk-build.sh <shield> [board] [snippet] [-- <extra cmake args>]
 #        ./zmk-build.sh "crosses_dongle dongle_screen" xiao_ble//zmk studio-rpc-usb-uart
 #        ./zmk-build.sh --collect
+#
+# ZMK_WORKSPACE: west workspace holding zmk/ and zephyr/ (default: this repo).
+# ZEPHYR_SDK_INSTALL_DIR: overrides the Zephyr SDK location.
+# ZMK_VENV: overrides the Python venv location.
 
-set -e
+set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKSPACE="$(cd "${ZMK_WORKSPACE:-$SCRIPT_DIR}" && pwd)"
 
 collect_outputs() {
     local output_dir="$SCRIPT_DIR/firmware"
@@ -54,36 +59,53 @@ if [ $# -gt 0 ]; then
     fi
 fi
 
-BUILD_DIR="build/$(echo "$SHIELD" | tr ' ' '_')_$(echo "$BOARD" | tr '/@' '__')${SNIPPET:+_$(echo "$SNIPPET" | tr '/@' '__')}"
+BUILD_DIR="$SCRIPT_DIR/build/$(echo "$SHIELD" | tr ' ' '_')_$(echo "$BOARD" | tr '/@' '__')${SNIPPET:+_$(echo "$SNIPPET" | tr '/@' '__')}"
 
-VENV="$HOME/Documents/git/zmk-workspace-venv"
+VENV="${ZMK_VENV:-$HOME/Documents/git/zmk-workspace-venv}"
 
-export ZEPHYR_BASE="$SCRIPT_DIR/zephyr"
-export ZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-0.16.5-1
+export ZEPHYR_BASE="$WORKSPACE/zephyr"
+if [ -z "$ZEPHYR_SDK_INSTALL_DIR" ]; then
+    ZEPHYR_SDK_INSTALL_DIR="$HOME/zephyr-sdk-0.17.0"
+    [ -d "$ZEPHYR_SDK_INSTALL_DIR" ] || ZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-0.16.5-1
+fi
+export ZEPHYR_SDK_INSTALL_DIR
 export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
 
 source "$VENV/bin/activate"
 
-cd "$SCRIPT_DIR"
-
 # CI treats the repo as a ZMK extra module using the committed `zephyr/module.yml`.
-# Locally, `west update` overwrites ./zephyr/, so we stage a copy of the git-tracked
-# files to keep the module.yml intact for ZMK_EXTRA_MODULES.
-STAGING_DIR="$SCRIPT_DIR/build/.module-staging"
+# Pointing ZMK_EXTRA_MODULES at the repo root fails in Kconfig, so we stage a copy
+# of the working tree (tracked and untracked, not ignored). One staging dir per
+# build, so that builds can run concurrently.
+STAGING_DIR="$SCRIPT_DIR/build/.module-staging/$(basename "$BUILD_DIR")"
 echo "=== Preparing module staging dir for ZMK_EXTRA_MODULES ==="
 rm -rf "$STAGING_DIR"
-git -C "$SCRIPT_DIR" checkout-index -a --prefix="$STAGING_DIR/"
+mkdir -p "$STAGING_DIR"
+cd "$SCRIPT_DIR"
+git ls-files -co --exclude-standard -z | while IFS= read -r -d '' file; do
+    # Skip files deleted from the working tree, and nested repositories.
+    [ -e "$file" ] || [ -L "$file" ] || continue
+    [ -d "$file" ] && [ ! -L "$file" ] && continue
+    cp -P --parents -- "$file" "$STAGING_DIR/"
+done
+# If this repo is also the west workspace, ./zephyr/ is the Zephyr checkout, so
+# the module declaration has to come from the index.
+if [ -e "$SCRIPT_DIR/zephyr/.git" ]; then
+    git checkout-index -f --prefix="$STAGING_DIR/" -- zephyr/module.yml
+fi
+
+cd "$WORKSPACE"
 
 echo "=== Building shield=$SHIELD board=$BOARD ${SNIPPET:+snippet=$SNIPPET }==="
 echo "=== Build dir: $BUILD_DIR ==="
 
 STUDIO_CMAKE_ARGS=()
-if [ -n "$SNIPPET" ]; then
+if [ "$SNIPPET" = "studio-rpc-usb-uart" ]; then
     STUDIO_CMAKE_ARGS+=(-DCONFIG_ZMK_STUDIO=y)
 fi
 
 west build -s zmk/app -d "$BUILD_DIR" -b "$BOARD" ${SNIPPET:+-S "$SNIPPET"} -- \
-    -DZMK_CONFIG="$SCRIPT_DIR/config" \
+    -DZMK_CONFIG="$STAGING_DIR/config" \
     -DSHIELD="$SHIELD" \
     -DZMK_EXTRA_MODULES="$STAGING_DIR" \
     "${STUDIO_CMAKE_ARGS[@]}" \
