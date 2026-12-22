@@ -1,3 +1,40 @@
+# Update 2026-12-23: branch `yolo-fixes`
+
+`yolo-fixes` builds on `yolo` (`4f1af53`). **Nothing on it has been tested on hardware.** The notes below this section are history and describe `yolo`.
+
+## What changed
+
+- Matrix, layout, split inputs and listeners now live once in `boards/shields/crosses/crosses_common.dtsi`, included by both halves and the dongle.
+- Right ball = pointer and raises Nav (layer 3) for 700 ms. Left ball = scroll and never changes layer. Sym (hold Space) = 1/3-speed precision. Num = no auto-mouse, so digits stay digits.
+- There is still no separate mouse layer, by the user's choice. Known side effect: if Nav is held and the right ball is bumped, Nav can drop until the thumb key is pressed again. Fixing that needs a mouse-only layer.
+- New keys on Nav: Z position = `BT_CLR` (clears the current Bluetooth profile), C position = `OUT_TOG` (USB/Bluetooth output).
+- The BIOS dongle build now has no USB serial port (`CONFIG_BOARD_SERIAL_BACKEND_CDC_ACM=n`). Before this it did have one, despite what the docs said.
+- The Studio build is unlocked, because no unlock key is bound.
+- `zmk-report-rate-limit` `10094cc` limits whole X/Y frames and sends held-back motion at the end of the 8 ms window.
+- `zmk-dongle-screen` `3e9a7ff` no longer calls LVGL from an interrupt, so the modifier widget is on.
+- `zmk-build.sh` builds the working tree (no `git add` needed), uses `~/zephyr-sdk-0.17.0` if present (else `/opt/zephyr-sdk-0.16.5-1`), and accepts `ZMK_WORKSPACE` and `ZEPHYR_SDK_INSTALL_DIR`.
+- `zmk-build-remote.sh` builds on another machine over SSH and copies the firmware back.
+- Build targets: left, right, dongle BIOS, dongle Studio, dongle debug log, and `settings_reset` for both boards.
+
+## Flashing
+
+`settings_reset` on all three, then flash both halves, then the dongle last. Power-cycle the dongle first, then the halves.
+
+## To test on hardware
+
+1. Both halves pair with the dongle, every key types, and they reconnect after a dongle restart.
+2. Right ball moves the pointer and turns on Nav; clicks work; Nav turns off after 700 ms.
+3. Left ball scrolls and never changes layer.
+4. Holding Space slows the pointer to 1/3 speed.
+5. Holding Num and bumping the right ball still types digits.
+6. The last bit of motion arrives when a ball stops, and no keys drop or lag while typing and moving a ball.
+7. `BT_CLR` and `OUT_TOG` on Nav do what is described above.
+8. The BIOS build types in a real BIOS/UEFI and shows no USB serial port.
+9. The Studio build connects without unlocking.
+10. The screen's modifier widget updates and the dongle stays stable.
+
+---
+
 # Handover: crosses-36 ZMK firmware, branch `yolo`
 
 Date: 2026-11-24. Repo: `machetie/crosses-36-zmk-template`. Read `AGENTS.md` first for build commands and repo rules.

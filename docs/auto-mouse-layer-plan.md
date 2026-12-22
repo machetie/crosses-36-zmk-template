@@ -1,5 +1,7 @@
 # Plan: Auto Mouse Layer via `&zip_temp_layer` (Temporary Layer Input Processor)
 
+> **Historical.** This plan no longer describes the firmware. The current setup is in `boards/shields/crosses_dongle/crosses_dongle.overlay` (processor and listeners) and `boards/shields/crosses/crosses_common.dtsi` (split inputs and listener nodes); see the Controls section of `README.md`.
+
 ## Goal
 
 Add an **auto-mouse layer (AML)**: when either trackball reports movement, ZMK
